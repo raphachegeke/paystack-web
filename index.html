@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Paystack C2B & B2C Demo</title>
+</head>
+<body>
+  <h2>Create Recipient</h2>
+  <form id="recipientForm">
+    <input type="text" id="rname" placeholder="Full Name" required />
+
+    <select id="rtype">
+      <option value="mobile_money">Mobile Money</option>
+      <option value="nuban">Bank Account</option>
+    </select>
+
+    <input type="text" id="rcurrency" placeholder="Currency (KES)" value="KES" required />
+
+    <!-- Mobile Money -->
+    <input type="text" id="rphone" placeholder="Phone (for Mobile Money)" />
+
+    <!-- Bank Account -->
+    <input type="text" id="raccount" placeholder="Account Number (for Bank)" style="display:none;" />
+    <input type="text" id="rbank" placeholder="Bank Code (for Bank)" style="display:none;" />
+
+    <button type="submit">Create Recipient</button>
+  </form>
+
+  <h2>B2C Transfer</h2>
+  <form id="transferForm">
+    <input type="text" id="recipient" placeholder="Recipient Code" required />
+    <input type="number" id="tamount" placeholder="Amount (KES)" required />
+    <input type="text" id="reason" placeholder="Reason (optional)" />
+    <button type="submit">Send Transfer</button>
+  </form>
+
+  <h2>C2B Payment</h2>
+  <form id="payForm">
+    <input type="email" id="email" placeholder="Email" required />
+    <input type="number" id="amount" placeholder="Amount (KES)" required />
+    <button type="submit">Pay</button>
+  </form>
+
+  <script>
+    // ----------------- Toggle Fields Based on Type -----------------
+    const rtype = document.getElementById("rtype");
+    const rphone = document.getElementById("rphone");
+    const raccount = document.getElementById("raccount");
+    const rbank = document.getElementById("rbank");
+
+    rtype.addEventListener("change", () => {
+      if(rtype.value === "mobile_money") {
+        rphone.style.display = "block";
+        raccount.style.display = "none";
+        rbank.style.display = "none";
+      } else {
+        rphone.style.display = "none";
+        raccount.style.display = "block";
+        rbank.style.display = "block";
+      }
+    });
+
+    // ----------------- Recipient Creation -----------------
+    document.getElementById("recipientForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const name = document.getElementById("rname").value;
+      const type = document.getElementById("rtype").value;
+      const currency = document.getElementById("rcurrency").value;
+      let phone = document.getElementById("rphone").value;
+      const account_number = document.getElementById("raccount").value;
+      const bank_code = document.getElementById("rbank").value;
+
+      let body = { name, type, currency };
+
+      if(type === "mobile_money") {
+        if(!phone) return alert("Phone required for Mobile Money");
+        // Auto-format phone to international format
+        if(phone.startsWith("0")) phone = "254" + phone.slice(1);
+        //body.mobile_money = { phone };
+        body.phone = phone;
+      }
+
+      if(type === "nuban") {
+        if(!account_number || !bank_code) return alert("Bank account & code required");
+        body.bank_account = { account_number, bank_code };
+      }
+
+      try {
+        const res = await fetch("http://127.0.0.1:5000/recipient", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        console.log(data);
+        if(data.recipient_code) alert("Recipient Code: " + data.recipient_code);
+        else alert(data.error || "Recipient creation failed");
+      } catch(err) {
+        console.error(err);
+        alert("Network or server error");
+      }
+    });
+
+    // ----------------- B2C Transfer -----------------
+    document.getElementById("transferForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const recipient_code = document.getElementById("recipient").value;
+      const amount = document.getElementById("tamount").value;
+      const reason = document.getElementById("reason").value;
+
+      try {
+        const res = await fetch("http://127.0.0.1:5000/transfer", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ recipient_code, amount, reason })
+        });
+        const data = await res.json();
+        console.log(data);
+        alert(data.status ? "Transfer success!" : data.message || "Transfer failed");
+      } catch(err) {
+        console.error(err);
+        alert("Network or server error");
+      }
+    });
+
+    // ----------------- C2B Payment -----------------
+    document.getElementById("payForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const email = document.getElementById("email").value;
+      const amount = document.getElementById("amount").value;
+
+      try {
+        const res = await fetch("http://127.0.0.1:5000/pay", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, amount })
+        });
+        const data = await res.json();
+        if(data.checkout_url) window.location.href = data.checkout_url;
+        else alert(data.error || "Payment init failed");
+      } catch(err) {
+        console.error(err);
+        alert("Network or server error");
+      }
+    });
+  </script>
+</body>
+</html>
