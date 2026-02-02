@@ -79,7 +79,7 @@ app.post("/recipient", async (req, res) => {
     res.json(data.data);
   } catch(err) {
     console.error(err);
-    res.status(500).json({ error: "Recipient creation failed" });
+    res.status(500).json({ error: "Recipient not found" });
   }
 });
 
